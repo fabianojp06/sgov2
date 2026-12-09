@@ -81,3 +81,7 @@ export { TabelaDistribuicao, TabelaSalarios } from './ui/pessoal-tp';
 // Demonstrativo de aquisições do TP (US-097 parte 2, UC05.04): os bens da versão oficializada e o realizado.
 export { exportarAquisicoesTp, obterAquisicoesTp, type TelaAquisicoes } from './application/aquisicoes-tp';
 export { TabelaAquisicoes } from './ui/aquisicoes-tp';
+// Book mensal em lote (US-100 parte 1, UC05.12): os relatórios da categoria, a emissão num arquivo só e a tela.
+export { exportarBook, relatoriosDaTela, FUNCIONALIDADE_BOOK, type RelatorioDaTela } from './application/book';
+export { lerSelecaoBook, MENSAGENS_BOOK, RELATORIOS_BOOK } from './domain/book';
+export { SelecaoBook } from './ui/book';
