@@ -238,7 +238,7 @@ export const FUNCIONALIDADES_REL: readonly DeclaracaoFuncionalidade[] = [
     ordem: 7,
     ajuda:
       'Emite vários relatórios do mês de uma vez, num arquivo só, uma aba por relatório. Escolha o Termo de Parceria e o período, marque os ' +
-      'relatórios (ou todos) e exporte em XLSX ou PDF. Só aparecem para marcar os relatórios que o seu perfil pode consultar.',
+      'relatórios (ou todos) e exporte em XLSX ou PDF. Só dá para marcar os relatórios que o seu perfil pode consultar e exportar; os outros ficam desabilitados.',
     acoes: ['consultar', 'exportar'],
     // US-100 parte 1 (UC05.12, RN0445 a RN0453): os mesmos perfis dos demonstrativos do TP. Cada relatório do lote continua com a permissão própria.
     perfisPadrao: { GFIN: ['consultar', 'exportar'], DIREX: ['consultar', 'exportar'], AUDITOR: ['consultar', 'exportar'] },

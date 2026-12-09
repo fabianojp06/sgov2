@@ -11,6 +11,7 @@ export const GET = definirRota({ funcionalidade: 'rel.book', acao: 'exportar' },
   if (!ehFormatoArquivo(formato)) return respostaDeErro(400, 'formato', 'Formato inválido.');
   const p = (n: string) => url.searchParams.get(n) ?? '';
   const r = await exportarBook(ctx, { tp: p('tp'), de: p('de'), ate: p('ate'), rel: url.searchParams.getAll('rel') }, formato);
-  if (!r.ok) return Response.json({ erros: r.erros }, { status: 400 });
+  // Quem veio do formulário volta para a tela com a mensagem (e não vê o JSON); a pessoa mantém o que tinha de fazer.
+  if (!r.ok) return new Response(null, { status: 303, headers: { Location: `/rel/book?${new URLSearchParams({ erro: r.erros.map((e) => e.mensagem).join(' ').slice(0, 300) })}` } });
   return respostaDeArquivo(r.valor.nome, formato, r.valor.bytes);
 });

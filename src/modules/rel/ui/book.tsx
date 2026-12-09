@@ -54,6 +54,7 @@ export function SelecaoBook({ tps, relatorios, podeExportar }: Props) {
         </ul>
       </fieldset>
       {aviso && <p role="alert">{aviso}</p>}
+      {!podeExportar && <p role="alert">Você não tem permissão para exportar o Book.</p>}
       {podeExportar && (
         <p>
           <button type="submit" name="formato" value="xlsx">Exportar XLSX</button>{' '}

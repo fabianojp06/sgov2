@@ -49,9 +49,11 @@ const MONTADORES: Record<IdRelatorioBook, Montador> = {
 
 export type RelatorioDaTela = RelatorioDoBook & { disponivel: boolean };
 
-/** Os relatórios do Book para a tela (RN0449): todos, com `disponivel` conforme a permissão de consulta de cada um. */
+const podeEmitir = (ctx: ContextoRequisicao, r: RelatorioDoBook) => ctx.permissoes.has(`${r.funcionalidade}:consultar`) && ctx.permissoes.has(`${r.funcionalidade}:exportar`);
+
+/** Os relatórios do Book para a tela (RN0449): todos, com `disponivel` conforme a permissão de consultar e exportar de cada um. */
 export function relatoriosDaTela(ctx: ContextoRequisicao): RelatorioDaTela[] {
-  return RELATORIOS_BOOK.map((r) => ({ ...r, disponivel: ctx.permissoes.has(`${r.funcionalidade}:consultar`) }));
+  return RELATORIOS_BOOK.map((r) => ({ ...r, disponivel: podeEmitir(ctx, r) }));
 }
 
 const FORMATOS_BOOK: readonly FormatoArquivo[] = ['xlsx', 'pdf'];
@@ -65,8 +67,9 @@ export async function exportarBook(ctx: ContextoRequisicao, bruto: unknown, form
   const sel = lerSelecaoBook(bruto);
   if (!sel.ok) return falha([{ campo: 'rel', mensagem: sel.erro }]);
   const escolhidos = RELATORIOS_BOOK.filter((r) => sel.ids.includes(r.id));
-  // A permissão de cada relatório vale como na tela dele: um sem permissão recusa o pedido, e não some do arquivo.
-  const semPermissao = escolhidos.find((r) => !ctx.permissoes.has(`${r.funcionalidade}:consultar`));
+  // A permissão de cada relatório vale como na tela dele (consultar para ver, exportar para baixar): um sem permissão recusa o
+  // pedido, e não some do arquivo.
+  const semPermissao = escolhidos.find((r) => !podeEmitir(ctx, r));
   if (semPermissao) return falha([{ campo: 'rel', mensagem: MENSAGENS_BOOK.SEM_PERMISSAO(semPermissao.titulo) }]);
   const portas = deps.portas ?? { realizado: PORTA_REALIZADO, pessoal: PORTA_PESSOAL };
   // Em sequência: cada relatório abre as suas leituras sob a RLS da sessão, sem estourar o pool.
@@ -97,6 +100,17 @@ export async function exportarBook(ctx: ContextoRequisicao, bruto: unknown, form
         descricao: `Book mensal do TP ${tp.numero} exportado em ${formato.toUpperCase()} com ${planilhas.length} relatório(s) (rastreio ${identificacao.rastreio})`,
         depois: { formato, relatorios: montados.map(({ r }) => r.id), registros: planilhas.reduce((s, p) => s + p.linhas.length, 0), filtros, rastreio: identificacao.rastreio },
       });
+      // O Histórico de cada relatório também registra a saída (quem levou os salários aparece em rel.salarios_tp), com o mesmo rastreio.
+      for (const { r, m } of montados) {
+        await auditar(tx, {
+          contexto: { usuarioId: ctx.usuarioId, usuarioRotulo: ctx.usuarioRotulo, sessaoUid: ctx.sessaoUid, ip: ctx.ip, unidadeId: null },
+          funcionalidade: r.funcionalidade,
+          tipo: 'EXPORTACAO',
+          registroId: tp.numero,
+          descricao: `${r.titulo} do TP ${tp.numero} exportado em ${formato.toUpperCase()} pelo Book mensal (rastreio ${identificacao.rastreio})`,
+          depois: { formato, origem: 'book', registros: m.planilha(identificacao).linhas.length, filtros, rastreio: identificacao.rastreio },
+        });
+      }
       return g.valor;
     });
     return ok({ nome: nomeArquivoTp('book', tp.numero, formato), tipo: TIPOS_ARQUIVO[formato], bytes });

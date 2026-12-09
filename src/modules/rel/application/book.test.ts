@@ -1,3 +1,4 @@
+import ExcelJS from 'exceljs';
 import { describe, expect, it, vi } from 'vitest';
 import type { PrismaClient } from '@/generated/prisma/client';
 import { auditar } from '@/shared/audit';
@@ -34,20 +35,28 @@ vi.mock('./despesas-tp', () => ({
   PORTA_REALIZADO: {},
 }));
 
-const TODAS = ['rel.viagens_tp', 'rel.aquisicoes_tp', 'rel.salarios_tp', 'rel.distribuicao_pessoal_tp'].map((f) => `${f}:consultar`);
+const FUNCS = ['rel.viagens_tp', 'rel.aquisicoes_tp', 'rel.salarios_tp', 'rel.distribuicao_pessoal_tp'];
+const TODAS = FUNCS.flatMap((f) => [`${f}:consultar`, `${f}:exportar`]);
 const ctx = (permissoes = [`${FUNCIONALIDADE_BOOK}:exportar`, ...TODAS]): ContextoRequisicao => ({ usuarioId: 'u', usuarioRotulo: 'gfin', sessaoUid: 's', ip: null, unidadeId: null, permissoes: new Set(permissoes) });
 const cliente = { $transaction: async (fn: (tx: unknown) => unknown) => fn({}) } as unknown as PrismaClient;
 
 describe('exportarBook', () => {
-  it('um arquivo com uma aba por relatório marcado, e uma EXPORTACAO só no Histórico (RN0452)', async () => {
+  it('um arquivo com uma aba por relatório marcado, e a EXPORTACAO no Histórico do Book e de cada relatório (RN0452)', async () => {
     vi.mocked(auditar).mockClear();
     const r = await exportarBook(ctx(), { tp: 'TP-3', rel: ['viagens', 'aquisicoes', 'salarios'] }, 'xlsx', { cliente });
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.valor.nome).toBe('book-TP-3.xlsx');
-    expect(r.valor.bytes.length).toBeGreaterThan(100);
-    expect(auditar).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(auditar).mock.calls[0]![1]).toMatchObject({
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(Buffer.from(r.valor.bytes) as unknown as ArrayBuffer);
+    expect(wb.worksheets.map((w) => w.name)).toEqual(['Viagens', 'Aquisições', 'Salários']);
+    // Uma EXPORTACAO do Book e uma por relatório, no Histórico de cada um (mesmo rastreio).
+    expect(auditar).toHaveBeenCalledTimes(4);
+    expect(vi.mocked(auditar).mock.calls.map((c) => c[1].funcionalidade)).toEqual([FUNCIONALIDADE_BOOK, 'rel.viagens_tp', 'rel.aquisicoes_tp', 'rel.salarios_tp']);
+    const book = vi.mocked(auditar).mock.calls.find((c) => c[1].funcionalidade === FUNCIONALIDADE_BOOK)![1];
+    const rastreios = new Set(vi.mocked(auditar).mock.calls.map((c) => (c[1].depois as { rastreio: string }).rastreio));
+    expect(rastreios.size).toBe(1);
+    expect(book).toMatchObject({
       funcionalidade: FUNCIONALIDADE_BOOK,
       tipo: 'EXPORTACAO',
       registroId: 'TP-3',
@@ -64,25 +73,38 @@ describe('exportarBook', () => {
 
   it('relatório sem permissão de consulta recusa o pedido todo, sem gravar (cada UC mantém a sua permissão)', async () => {
     vi.mocked(auditar).mockClear();
-    const semSalarios = ctx([`${FUNCIONALIDADE_BOOK}:exportar`, 'rel.viagens_tp:consultar']);
+    const semSalarios = ctx([`${FUNCIONALIDADE_BOOK}:exportar`, 'rel.viagens_tp:consultar', 'rel.viagens_tp:exportar']);
     const r = await exportarBook(semSalarios, { tp: 'TP-3', rel: ['viagens', 'salarios'] }, 'xlsx', { cliente });
     expect(r).toMatchObject({ ok: false, erros: [{ mensagem: MENSAGENS_BOOK.SEM_PERMISSAO('Salários') }] });
     expect(auditar).not.toHaveBeenCalled();
   });
 
+  it('consultar sem exportar o relatório também recusa (a tela dele nega o download)', async () => {
+    const soConsulta = ctx([`${FUNCIONALIDADE_BOOK}:exportar`, 'rel.salarios_tp:consultar']);
+    expect(await exportarBook(soConsulta, { tp: 'TP-3', rel: ['salarios'] }, 'xlsx', { cliente })).toMatchObject({ ok: false, erros: [{ mensagem: MENSAGENS_BOOK.SEM_PERMISSAO('Salários') }] });
+    expect(relatoriosDaTela(soConsulta).find((x) => x.id === 'salarios')!.disponivel).toBe(false);
+  });
+
+  it('PDF: sai com o conteúdo de todos os relatórios marcados', async () => {
+    const r = await exportarBook(ctx(), { tp: 'TP-3', rel: ['viagens', 'salarios'] }, 'pdf', { cliente });
+    expect(r.ok && Buffer.from(r.valor.bytes).subarray(0, 4).toString()).toBe('%PDF');
+  });
+
   it('falha de um relatório (ex.: TP sem a escolha) diz qual foi e não gera arquivo', async () => {
+    vi.mocked(auditar).mockClear();
     obterAquisicoes.mockResolvedValueOnce(tela('Nenhuma conta de aquisições marcada.'));
     const r = await exportarBook(ctx(), { tp: 'TP-3', rel: ['viagens', 'aquisicoes'] }, 'xlsx', { cliente });
     expect(r).toMatchObject({ ok: false, erros: [{ mensagem: 'Aquisições: Nenhuma conta de aquisições marcada.' }] });
+    expect(auditar).not.toHaveBeenCalled();
   });
 
-  it('CSV não serve para o Book (uma planilha só), e sem exportar:exportar a rota nega', async () => {
+  it('CSV não serve para o Book (uma planilha só), e sem rel.book:exportar o caso de uso nega', async () => {
     expect(await exportarBook(ctx(), { tp: 'TP-3', rel: ['viagens'] }, 'csv', { cliente })).toMatchObject({ ok: false, erros: [{ campo: 'formato' }] });
-    await expect(exportarBook(ctx(TODAS), { tp: 'TP-3', rel: ['viagens'] }, 'xlsx', { cliente })).rejects.toThrow();
+    await expect(exportarBook(ctx(TODAS), { tp: 'TP-3', rel: ['viagens'] }, 'xlsx', { cliente })).rejects.toThrow(/rel\.book|permiss|negad|forbid/i);
   });
 
   it('a tela lista os 4 relatórios e marca como indisponível o que o perfil não consulta (RN0449)', () => {
-    const r = relatoriosDaTela(ctx(['rel.viagens_tp:consultar']));
+    const r = relatoriosDaTela(ctx(['rel.viagens_tp:consultar', 'rel.viagens_tp:exportar']));
     expect(r.map((x) => [x.id, x.disponivel])).toEqual([['viagens', true], ['aquisicoes', false], ['salarios', false], ['distribuicao', false]]);
   });
 });
