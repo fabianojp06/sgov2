@@ -32,7 +32,10 @@ const CC_COPIA = '9.2';
 const usuario = USUARIOS.propostas;
 // A seed traz o ISS sem alíquota, e a oficialização exige a alíquota vigente no início da proposta (RN_TAX_03):
 // o passo 3i cadastra uma, em competência própria deste spec, e o afterAll a apaga.
+// A trigger da alíquota recusa incluir competência já passada e apagar a que já vale (RN_TAX_05/06); como o relógio do CI anda e
+// a proposta é de 2027, o spec desliga a trigger só no banco efêmero do teste, ao incluir e ao apagar (não depende da data de hoje).
 const COMPETENCIA_ISS = '2026-12-01';
+const TRIGGER_ALIQUOTA = 'ALTER TABLE aliquota_imposto';
 const linhaDa = (page: Page, numero = NUMERO) => page.getByRole('row', { name: new RegExp(`^${numero} `) });
 // Colunas de dados da linha (o número é o cabeçalho da linha): Tipo, Objeto, Categoria, Vigência, CC, Versão.
 const versaoDa = (page: Page, numero = NUMERO) => linhaDa(page, numero).getByRole('cell').nth(5);
@@ -52,7 +55,9 @@ test.describe.serial('proposta de TP', () => {
         await cliente.query(`DELETE FROM ${t} WHERE unidade_id IN ${unidade}`);
       }
       await cliente.query(`DELETE FROM orc_snapshot_versao WHERE unidade_id IN ${unidade}`);
+      await cliente.query(`${TRIGGER_ALIQUOTA} DISABLE TRIGGER aliquota_imposto_regras`);
       await cliente.query(`DELETE FROM aliquota_imposto WHERE competencia = '${COMPETENCIA_ISS}' AND imposto_id = (SELECT id FROM imposto WHERE nome = 'ISS')`);
+      await cliente.query(`${TRIGGER_ALIQUOTA} ENABLE TRIGGER aliquota_imposto_regras`);
       await cliente.query(`DELETE FROM orc_lote_pessoal WHERE unidade_id IN ${unidade}`);
       await cliente.query(`DELETE FROM adm_alcada_aprovacao WHERE titular_id = (SELECT id FROM usuario WHERE login = '${USUARIOS.gfinPropostas.login}')`);
       await cliente.query(`DELETE FROM orc_rateio WHERE unidade_id IN ${unidade}`);
@@ -370,10 +375,12 @@ test.describe.serial('proposta de TP', () => {
          SELECT 'WA01', t.id, s.id, now() FROM usuario t, usuario s WHERE t.login = $1 AND s.login = $2`,
         [USUARIOS.gfinPropostas.login, USUARIOS.direx.login],
       );
+      await cliente.query(`${TRIGGER_ALIQUOTA} DISABLE TRIGGER aliquota_imposto_regras`);
       await cliente.query(
         `INSERT INTO aliquota_imposto (imposto_id, competencia, percentual) SELECT id, $1::date, 5 FROM imposto WHERE nome = 'ISS' ON CONFLICT DO NOTHING`,
         [COMPETENCIA_ISS],
       );
+      await cliente.query(`${TRIGGER_ALIQUOTA} ENABLE TRIGGER aliquota_imposto_regras`);
     } finally {
       await cliente.end();
     }
