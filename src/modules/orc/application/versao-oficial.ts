@@ -105,7 +105,8 @@ export async function empregadosDaVersaoOficial(
   depsParciais: Partial<DepsOrc> = {},
 ): Promise<EmpregadosDaVersaoOficial | null> {
   const deps = resolverDeps(depsParciais);
-  exigir(ctx, FUNCIONALIDADE, 'consultar');
+  // Quem consulta os empregados (Analista GRH) também lê a versão oficializada do TP (pedido da frente B, #138).
+  if (!ctx.permissoes.has('orc.empregados:consultar')) exigir(ctx, FUNCIONALIDADE, 'consultar');
   const comCusto = vePessoal(ctx);
   return emUnidade(
     ctx,

@@ -423,16 +423,30 @@ const capaDoTp = (p: { objeto: string; inicio: Date; fim: Date; unidade: { codig
 });
 export const VERSAO_OFICIAL = { where: { snapshot: { isNot: null } }, orderBy: { numero: 'desc' }, take: 1, select: { id: true, numero: true } } as const;
 
-/** Os TPs que o usuário vê (RLS), para o filtro dos relatórios de execução (RN0234; RN0385 filtra pelo versaoOficial). */
-export async function tpsDoRealizado(ctx: ContextoRequisicao, depsParciais: Partial<DepsOrc> = {}): Promise<readonly TpDoRealizado[]> {
-  const deps = resolverDeps(depsParciais);
-  exigir(ctx, FUNCIONALIDADE, 'consultar');
+async function tpsVisiveis(ctx: ContextoRequisicao, deps: DepsOrc): Promise<readonly TpDoRealizado[]> {
   const ps = await emUnidade(
     ctx,
     (tx) => tx.propostaTp.findMany({ where: { excluidaEm: null }, select: { objeto: true, inicio: true, fim: true, unidade: { select: { codigo: true } }, versoes: VERSAO_OFICIAL } }),
     { cliente: deps.cliente },
   );
   return ps.map(capaDoTp).sort((a, b) => a.numero.localeCompare(b.numero, 'pt-BR', { numeric: true }));
+}
+
+/** Os TPs que o usuário vê (RLS), para o filtro dos relatórios de execução (RN0234; RN0385 filtra pelo versaoOficial). */
+export async function tpsDoRealizado(ctx: ContextoRequisicao, depsParciais: Partial<DepsOrc> = {}): Promise<readonly TpDoRealizado[]> {
+  const deps = resolverDeps(depsParciais);
+  exigir(ctx, FUNCIONALIDADE, 'consultar');
+  return tpsVisiveis(ctx, deps);
+}
+
+/**
+ * Os TPs para quem consulta os empregados (UC05.05/UC05.06: o Analista GRH, dono da US-098, não tem o realizado): vale a
+ * permissão dos empregados ou a do realizado. A RLS é a mesma; só a porta de entrada muda (pedido da frente B, #138).
+ */
+export async function tpsDosEmpregados(ctx: ContextoRequisicao, depsParciais: Partial<DepsOrc> = {}): Promise<readonly TpDoRealizado[]> {
+  const deps = resolverDeps(depsParciais);
+  if (!ctx.permissoes.has('orc.empregados:consultar')) exigir(ctx, FUNCIONALIDADE, 'consultar');
+  return tpsVisiveis(ctx, deps);
 }
 
 export async function lerRealizado(tx: TxCliente, unidadeId: string, de?: string, ate?: string): Promise<RealizadoDoTp & { pendentes: readonly LinhaRealizado[] }> {

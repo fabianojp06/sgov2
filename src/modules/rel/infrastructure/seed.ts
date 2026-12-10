@@ -197,8 +197,8 @@ export const FUNCIONALIDADES_REL: readonly DeclaracaoFuncionalidade[] = [
       'com o total de empregados. Filtre pelo TP (obrigatório), período, cargo, meta e categoria; exporte em XLSX, CSV ou PDF.',
     acoes: ['consultar', 'exportar'],
     // US-098 (UC05.05): os perfis dos demonstrativos do TP. A porta é a do realizado do orc (#544): permissão, RLS e o custo
-    // só para quem lança os empregados. O analista GRH entra quando a porta aceitar a permissão dos empregados (#138).
-    perfisPadrao: { GFIN: ['consultar', 'exportar'], DIREX: ['consultar', 'exportar'], AUDITOR: ['consultar', 'exportar'] },
+    // só para quem lança os empregados. O Analista GRH, dono da história, entra pela permissão dos empregados (porta do orc, #138).
+    perfisPadrao: { ANALISTA_GRH: ['consultar', 'exportar'], GFIN: ['consultar', 'exportar'], DIREX: ['consultar', 'exportar'], AUDITOR: ['consultar', 'exportar'] },
   },
   {
     codigo: 'rel.distribuicao_pessoal_tp',
@@ -212,8 +212,8 @@ export const FUNCIONALIDADES_REL: readonly DeclaracaoFuncionalidade[] = [
       'total de empregados. Filtre pelo TP (obrigatório), período, cargo, meta e categoria; exporte em XLSX, CSV ou PDF.',
     acoes: ['consultar', 'exportar'],
     // US-098 (UC05.06): os perfis dos demonstrativos do TP. A porta é a do realizado do orc (#544): permissão, RLS e o custo
-    // só para quem lança os empregados. O analista GRH entra quando a porta aceitar a permissão dos empregados (#138).
-    perfisPadrao: { GFIN: ['consultar', 'exportar'], DIREX: ['consultar', 'exportar'], AUDITOR: ['consultar', 'exportar'] },
+    // só para quem lança os empregados. O Analista GRH, dono da história, entra pela permissão dos empregados (porta do orc, #138).
+    perfisPadrao: { ANALISTA_GRH: ['consultar', 'exportar'], GFIN: ['consultar', 'exportar'], DIREX: ['consultar', 'exportar'], AUDITOR: ['consultar', 'exportar'] },
   },
   {
     codigo: 'rel.aquisicoes_tp',

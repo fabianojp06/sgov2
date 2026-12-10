@@ -105,6 +105,7 @@ export {
   realizadoPorTp,
   reprocessarPendencias,
   tpsDoRealizado,
+  tpsDosEmpregados,
   type AjusteDoRealizado,
   type LinhaRealizado,
   type RealizadoDoTp,
@@ -114,7 +115,7 @@ export {
 } from './application/realizado';
 export { obterCronograma, propostasParaCronograma, type CronogramaTela, type FiltrosCronograma, type PropostaParaCronograma } from './application/cronograma';
 export { obterRateio, propostasParaRateio, type LinhaRateio, type PropostaParaRateio, type RateioTela } from './application/rateio';
-export { obterTotalizadores, propostasParaTotalizar, type PropostaParaTotalizar, type TotalizadoresTela } from './application/totalizadores';
+export { obterTotalizadores, propostasParaTotalizar, vePessoal, type PropostaParaTotalizar, type TotalizadoresTela } from './application/totalizadores';
 export { listarBens, opcoesBem, type BemTela, type BlocoBens, type FiltrosBens, type GrupoBens, type OpcoesBem } from './application/bens';
 export { ccsLivresParaTp, dadosParaDuplicar, listarPropostas, type CcLivreTp, type DadosDuplicar, type PropostaTela } from './application/propostas';
 export { listarReceitas, obterReceita, type ListaReceitas as DadosReceitas } from './application/receitas';
