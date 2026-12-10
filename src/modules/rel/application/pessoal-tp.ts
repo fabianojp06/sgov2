@@ -7,7 +7,7 @@ import { auditar } from '@/shared/audit';
 import { exigir, type ContextoRequisicao } from '@/shared/authz';
 import { prisma } from '@/shared/db';
 import { falha, ok, type Resultado } from '@/shared/kernel';
-import { empregadosDaVersaoOficial, tpsDoRealizado, type TpDoRealizado } from '@/modules/orc';
+import { empregadosDaVersaoOficial, tpsDosEmpregados, vePessoal, type TpDoRealizado } from '@/modules/orc';
 import { FalhaGeracao, nomeArquivoTp } from './despesas-tp';
 import { ehCompetencia, mesPorExtenso } from './despesas-tp-montagem';
 import {
@@ -27,6 +27,7 @@ import {
 // previsto na versão oficial, até a integração com a folha (RN0437): o valor é o custo mensal previsto, não o salário
 // pago. Filtros: TP (obrigatório, só com versão oficial), período (padrão: a vigência), cargo, meta e categoria.
 
+const PERMISSAO_EMPREGADOS = 'orc.empregados:consultar';
 export const FUNCIONALIDADE_SALARIOS = 'rel.salarios_tp';
 export const FUNCIONALIDADE_DISTRIBUICAO = 'rel.distribuicao_pessoal_tp';
 
@@ -78,8 +79,8 @@ const primeiro = (v: unknown) => (Array.isArray(v) ? v[0] : v);
 
 async function obterPessoal(ctx: ContextoRequisicao, bruto: unknown, porta: PortaPessoal): Promise<TelaPessoal> {
   const vazio = { tp: '', de: '', ate: '', cargo: '', meta: '', categoria: '' as const };
-  // A porta é a do realizado do orc: sem a permissão dele, a mensagem (e não um erro na página).
-  if (!ctx.permissoes.has('orc.realizado:consultar')) return { tps: [], filtros: vazio, relatorio: null, erro: MENSAGENS_PESSOAL.SEM_ACESSO };
+  // A porta é a do orc: sem a permissão do realizado nem a dos empregados, a mensagem (e não um erro na página).
+  if (!ctx.permissoes.has('orc.realizado:consultar') && !ctx.permissoes.has(PERMISSAO_EMPREGADOS)) return { tps: [], filtros: vazio, relatorio: null, erro: MENSAGENS_PESSOAL.SEM_ACESSO };
   const tps = (await porta.tps(ctx)).filter((t) => t.versaoOficial !== null);
   const b = (bruto ?? {}) as Record<string, unknown>;
   const f = FILTROS.safeParse(Object.fromEntries(['tp', 'de', 'ate', 'cargo', 'meta', 'categoria'].map((k) => [k, primeiro(b[k])])));
@@ -228,15 +229,12 @@ export async function exportarPessoalTp(
   }
 }
 
-/** Quem vê o custo do pessoal: a mesma regra do orc (D-P20-5; `vePessoal`, que não é exportado). */
-const veCustoPessoal = (ctx: ContextoRequisicao) => ctx.permissoes.has('orc.empregados:incluir') || ctx.permissoes.has('orc.empregados:alterar');
-
 /** A porta real (orc, #544): os TPs e os empregados da versão oficializada, com a permissão e a RLS do orc. */
 export const PORTA_PESSOAL: PortaPessoal = {
-  tps: (ctx) => tpsDoRealizado(ctx),
+  tps: (ctx) => tpsDosEmpregados(ctx),
   pessoal: async (ctx, f) => {
     const e = await empregadosDaVersaoOficial(ctx, f);
     if (!e) return null;
-    return { versao: e.versao, porMeta: e.categoriaTp === 'META', veCusto: veCustoPessoal(ctx), homologado: e.lote === 'HOMOLOGADO' || e.empregados.length === 0, empregados: e.empregados };
+    return { versao: e.versao, porMeta: e.categoriaTp === 'META', veCusto: vePessoal(ctx), homologado: e.lote === 'HOMOLOGADO' || e.empregados.length === 0, empregados: e.empregados };
   },
 };

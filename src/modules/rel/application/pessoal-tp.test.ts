@@ -89,6 +89,9 @@ describe('relatórios de pessoal do TP', () => {
   it('sem o acesso do orc, a mensagem; sem a permissão, recusa; TP sem versão oficial ou fora da vigência, recusa', async () => {
     expect(await obterSalariosTp(ctx(['rel.salarios_tp:consultar']), { tp: 'TP-3' }, porta())).toMatchObject({ relatorio: null, erro: MENSAGENS_PESSOAL.SEM_ACESSO });
     await expect(obterDistribuicaoTp(ctx(['orc.realizado:consultar']), {}, porta())).rejects.toThrow();
+    // O Analista GRH não tem o realizado: entra pela permissão dos empregados (#138).
+    const gerh = ctx(['rel.salarios_tp:consultar', 'orc.empregados:consultar']);
+    expect((await obterSalariosTp(gerh, { tp: 'TP-3' }, porta())).relatorio).not.toBeNull();
     const semVersao = { ...porta(), tps: async () => [{ ...TP, numero: 'TP-SEM' }] };
     expect((await obterSalariosTp(grh(), { tp: 'TP-SEM' }, semVersao)).erro).toBe(MENSAGENS_PESSOAL.TP_INEXISTENTE);
     expect((await obterSalariosTp(grh(), { tp: 'TP-R' }, porta())).erro).toBe(MENSAGENS_PESSOAL.TP_INEXISTENTE);

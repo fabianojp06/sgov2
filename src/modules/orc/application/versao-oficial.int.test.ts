@@ -8,6 +8,7 @@ import type { DepsOrc } from './deps';
 import { incluirEmpregado } from './empregados';
 import { incluirMeta } from './metas';
 import { criarProposta } from './propostas';
+import { tpsDosEmpregados } from './realizado';
 import { bensDaVersaoOficial, empregadosDaVersaoOficial } from './versao-oficial';
 
 // Portas da versão oficializada para os demonstrativos da frente B (pedido na #138; US-097 e US-098). Como sgo_app (RLS real).
@@ -93,7 +94,14 @@ describe('portas da versão oficializada (pedido da frente B na #138)', () => {
     expect(await empregadosDaVersaoOficial(deB, { tp: 'TP-V01/2027' }, comDeps())).toBeNull();
     const semPermissao = ctx(gfin, [tps.a.unidadeId], ['orc.bens:consultar', 'orc.empregados:consultar']);
     await expect(bensDaVersaoOficial(semPermissao, { tp: 'TP-V01/2027' }, comDeps())).rejects.toThrow();
-    await expect(empregadosDaVersaoOficial(semPermissao, { tp: 'TP-V01/2027' }, comDeps())).rejects.toThrow();
+    // A porta dos empregados aceita a permissão dos empregados (Analista GRH, #138); os bens, não.
+    expect(await empregadosDaVersaoOficial(semPermissao, { tp: 'TP-V01/2027' }, comDeps())).toEqual({ versao: null, categoriaTp: 'META', lote: null, empregados: [] });
+    expect((await tpsDosEmpregados(semPermissao, comDeps())).map((t) => t.numero)).toEqual(['TP-V01/2027']);
+    const soBens = ctx(gfin, [tps.a.unidadeId], ['orc.bens:consultar']);
+    await expect(empregadosDaVersaoOficial(soBens, { tp: 'TP-V01/2027' }, comDeps())).rejects.toThrow();
+    await expect(tpsDosEmpregados(soBens, comDeps())).rejects.toThrow();
+    // A RLS continua valendo: quem é de outra unidade não vê o TP.
+    expect(await empregadosDaVersaoOficial(ctx(gfin, [tps.b.unidadeId], ['orc.empregados:consultar']), { tp: 'TP-V01/2027' }, comDeps())).toBeNull();
   });
 
   it('lê a versão oficializada, não a mais nova; só os bens ativos, por data; o custo só para quem vê o pessoal', async () => {
