@@ -135,14 +135,14 @@ describe('relatórios de pessoal do TP (UC05.05 e UC05.06)', () => {
     }),
   };
 
-  it('seed: em Prestação de contas, depois do de viagens, para GFIN, DIREX e Auditor', async () => {
+  it('seed: em Prestação de contas, depois do de viagens, para o Analista GRH, GFIN, DIREX e Auditor', async () => {
     for (const [codigo, rota, ordem] of [
       ['rel.salarios_tp', '/rel/salarios-tp', 4],
       ['rel.distribuicao_pessoal_tp', '/rel/distribuicao-pessoal-tp', 5],
     ] as const) {
       expect(await migrator.funcionalidade.findUniqueOrThrow({ where: { codigo } })).toMatchObject({ moduloCodigo: 'RELATORIOS', rota, ordem, exibirNoMenu: true });
       const pp = await migrator.perfilPermissao.findMany({ where: { funcionalidadeCodigo: codigo, acao: 'exportar' }, select: { perfil: { select: { codigo: true } } } });
-      expect(pp.map((p) => p.perfil.codigo).sort()).toEqual(['AUDITOR', 'DIREX', 'GFIN']);
+      expect(pp.map((p) => p.perfil.codigo).sort()).toEqual(['ANALISTA_GRH', 'AUDITOR', 'DIREX', 'GFIN']);
     }
   });
 
