@@ -229,6 +229,20 @@ export const FUNCIONALIDADES_REL: readonly DeclaracaoFuncionalidade[] = [
     // US-097 (UC05.04): os perfis dos demonstrativos do TP. Bens e realizado passam pela permissão e pela RLS do orc (#544, US-085).
     perfisPadrao: { GFIN: ['consultar', 'exportar'], DIREX: ['consultar', 'exportar'], AUDITOR: ['consultar', 'exportar'] },
   },
+  {
+    codigo: 'rel.book',
+    modulo: 'RELATORIOS',
+    grupo: 'Prestação de contas',
+    nome: 'Book mensal',
+    rota: '/rel/book',
+    ordem: 7,
+    ajuda:
+      'Emite vários relatórios do mês de uma vez, num arquivo só, uma aba por relatório. Escolha o Termo de Parceria e o período, marque os ' +
+      'relatórios (ou todos) e exporte em XLSX ou PDF. Só dá para marcar os relatórios que o seu perfil pode consultar e exportar; os outros ficam desabilitados.',
+    acoes: ['consultar', 'exportar'],
+    // US-100 parte 1 (UC05.12, RN0445 a RN0453): os mesmos perfis dos demonstrativos do TP. Cada relatório do lote continua com a permissão própria.
+    perfisPadrao: { GFIN: ['consultar', 'exportar'], DIREX: ['consultar', 'exportar'], AUDITOR: ['consultar', 'exportar'] },
+  },
 ];
 
 export const seedRel: Seed = {
